@@ -1,0 +1,337 @@
+{
+  "info": {
+    "name": "URL Shortener API",
+    "description": "API collection for URL Shortener - Interview Task\n\n**Endpoints:**\n- POST /auth/login - Authenticate user\n- POST /auth/register - Register new user\n- POST /links - Create short link (auth required)\n- GET /links/my - Get user's links (auth required)\n- GET /:code - Redirect to original URL (rate limited: 10 req/min per IP)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('jwt_token', jsonData.data.token);",
+                  "    pm.environment.set('user_email', jsonData.data.email);",
+                  "    pm.test('Registration successful', function () {",
+                  "        pm.expect(pm.response.code).to.equal(201);",
+                  "        pm.expect(jsonData.data.token).to.be.truthy;",
+                  "    });",
+                  "}",
+                  "if (pm.response.code === 409) {",
+                  "    pm.test('User already exists', function () {",
+                  "        pm.expect(pm.response.code).to.equal(409);",
+                  "    });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Generate random email for each registration attempt",
+                  "pm.globals.set('random_email', 'user_' + Math.random().toString(36).substring(7) + '@test.com');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{random_email}}\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Register a new user account. Returns JWT token."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('jwt_token', jsonData.data.token);",
+                  "    pm.test('Login successful', function () {",
+                  "        pm.expect(pm.response.code).to.equal(200);",
+                  "        pm.expect(jsonData.data.token).to.be.truthy;",
+                  "        pm.expect(jsonData.data.userId).to.be.truthy;",
+                  "    });",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "    pm.test('Invalid credentials', function () {",
+                  "        pm.expect(pm.response.code).to.equal(401);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Login with email and password. Returns JWT token."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Links",
+      "item": [
+        {
+          "name": "Create Link",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('short_code', jsonData.data.short_code);",
+                  "    pm.test('Link created successfully', function () {",
+                  "        pm.expect(pm.response.code).to.equal(201);",
+                  "        pm.expect(jsonData.data.short_code).to.be.truthy;",
+                  "        pm.expect(jsonData.data.original_url).to.be.truthy;",
+                  "    });",
+                  "}",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Invalid URL', function () {",
+                  "        pm.expect(pm.response.code).to.equal(400);",
+                  "    });",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "    pm.test('Unauthorized - JWT token missing or invalid', function () {",
+                  "        pm.expect(pm.response.code).to.equal(401);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"original_url\": \"https://www.example.com/very/long/url/that/needs/shortening\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/links",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "links"
+              ]
+            },
+            "description": "Create a new short link. Requires authentication (JWT token).\n\nRequest body:\n- `original_url`: (required) Valid HTTP/HTTPS URL to shorten"
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Links",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.test('Links retrieved successfully', function () {",
+                  "        pm.expect(pm.response.code).to.equal(200);",
+                  "        pm.expect(jsonData.data).to.be.an('array');",
+                  "    });",
+                  "    if (jsonData.data.length > 0) {",
+                  "        pm.environment.set('short_code', jsonData.data[0].short_code);",
+                  "    }",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "    pm.test('Unauthorized - JWT token missing or invalid', function () {",
+                  "        pm.expect(pm.response.code).to.equal(401);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/links/my",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "links",
+                "my"
+              ]
+            },
+            "description": "Get all short links created by the authenticated user. Requires authentication (JWT token)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Public",
+      "item": [
+        {
+          "name": "Redirect (Get Original URL)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 301 || pm.response.code === 302 || pm.response.code === 307 || pm.response.code === 308) {",
+                  "    pm.test('Redirect successful', function () {",
+                  "        pm.expect(pm.response.code).to.be.oneOf([301, 302, 307, 308]);",
+                  "        pm.expect(pm.response.headers.get('Location')).to.be.truthy;",
+                  "    });",
+                  "}",
+                  "if (pm.response.code === 404) {",
+                  "    pm.test('Short code not found', function () {",
+                  "        pm.expect(pm.response.code).to.equal(404);",
+                  "    });",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "    pm.test('Rate limit exceeded - 10 requests per minute per IP', function () {",
+                  "        pm.expect(pm.response.code).to.equal(429);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/{{short_code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "{{short_code}}"
+              ]
+            },
+            "description": "Redirect to original URL using short code. Public endpoint with rate limiting (10 requests per minute per IP).\n\nPath parameters:\n- `short_code`: The short code from create link response\n\nBehavior:\n- Returns 301 redirect to original URL\n- Increments click count\n- Rate limited: 429 if exceeded 10 req/min per IP"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "jwt_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "short_code",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "random_email",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
